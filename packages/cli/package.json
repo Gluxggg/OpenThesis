@@ -11,7 +11,8 @@
   "files": ["dist"],
   "type": "module",
   "bin": {
-    "thesis": "./dist/index.js"
+    "thesis": "./dist/index.js",
+    "openthesis": "./dist/index.js"
   },
   "scripts": {
     "build": "tsc",

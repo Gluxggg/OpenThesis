@@ -8,6 +8,7 @@
 //   thesis build <content.json|content.md> [-t <template.json>] [-o <output.docx>] [--force]
 //   thesis init [--type thesis|journal|official] [--format json|md] [--force]
 //   thesis templates
+//   thesis doctor
 //   `-t` takes a template .json or a built-in name (ustb, journal, gbt9704).
 //   `--force`/`-y` are accepted by every command that writes a file.
 // ============================================================
@@ -46,6 +47,7 @@ async function main() {
     case 'build':   await cmdBuild(args.slice(1)); break;
     case 'init':    cmdInit(args.slice(1)); break;
     case 'templates': cmdTemplates(args.slice(1)); break;
+    case 'doctor':  cmdDoctor(args.slice(1)); break;
     case undefined: printHelp(); break;
     default:
       console.error(`Unknown command: ${command}`);
@@ -334,6 +336,102 @@ function cmdTemplates(args: string[]) {
   }
   console.log('\nWithout -t, build picks the default for the content\'s type.');
   console.log('For a school, journal or agency of your own: thesis parse <its-template.docx|pdf>');
+}
+
+// ── thesis doctor ─────────────────────────────────────────
+
+/**
+ * The faces the built-in formats name, and the names a system may list them by.
+ *
+ * The document only *names* a font; Word substitutes any that is missing
+ * without saying so, which is how a 公文 title ends up in the wrong face and
+ * nobody can tell why. The aliases cover the Chinese name, the English family
+ * name Windows registers, and the GB2312 variants agencies install.
+ */
+const REQUIRED_FONTS: { name: string; aliases: string[]; usedBy: string; bundled: string }[] = [
+  { name: '宋体', aliases: ['宋体', 'SimSun'], usedBy: 'thesis, journal, 公文页码', bundled: 'Chinese Windows' },
+  { name: '黑体', aliases: ['黑体', 'SimHei'], usedBy: 'thesis, journal, official headings', bundled: 'Chinese Windows' },
+  { name: '仿宋', aliases: ['仿宋', 'FangSong', '仿宋_GB2312', 'FangSong_GB2312'], usedBy: 'official body', bundled: 'Chinese Windows' },
+  { name: '楷体', aliases: ['楷体', 'KaiTi', '楷体_GB2312', 'KaiTi_GB2312'], usedBy: 'official headings', bundled: 'Chinese Windows' },
+  { name: 'Times New Roman', aliases: ['Times New Roman'], usedBy: 'all Western text', bundled: 'Windows, macOS' },
+  { name: '方正小标宋简体', aliases: ['方正小标宋简体', 'FZXiaoBiaoSong-B05S', '方正小标宋_GBK', 'FZXiaoBiaoSong-B05'], usedBy: 'official title and 发文机关标志', bundled: 'not bundled with Windows or Office' },
+];
+
+function cmdDoctor(args: string[]) {
+  rejectUnknownFlags(command, args);
+  let failed = false;
+  const line = (status: 'ok' | 'warn' | 'fail', label: string, detail: string) => {
+    const mark = status === 'ok' ? '✅' : status === 'warn' ? '⚠️ ' : '❌';
+    // A CJK character takes two terminal columns, so padEnd alone misaligns them.
+    const width = [...label].reduce((sum, ch) => sum + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
+    console.log(`  ${mark} ${label}${' '.repeat(Math.max(1, 18 - width))} ${detail}`);
+  };
+
+  console.log('OpenThesis doctor\n');
+  const nodeMajor = Number(process.versions.node.split('.')[0]);
+  if (nodeMajor >= 22) line('ok', 'Node.js', process.versions.node);
+  else { failed = true; line('fail', 'Node.js', `${process.versions.node} — OpenThesis needs 22 or newer`); }
+  line('ok', 'OpenThesis', VERSION);
+
+  const fonts = installedFontFamilies();
+  if (!fonts) {
+    line('warn', 'Fonts', 'could not list installed fonts (no font registry or fc-list); check them in Word');
+  } else {
+    for (const font of REQUIRED_FONTS) {
+      const found = font.aliases.some(alias => fonts.has(alias.toLowerCase()));
+      if (found) line('ok', font.name, font.usedBy);
+      else line('warn', font.name, `missing — used by ${font.usedBy}; Word will substitute another face (${font.bundled})`);
+    }
+  }
+
+  // pandoc is an .exe on Windows, so it resolves without a shell — the same way
+  // the equation engine calls it.
+  const pandoc = spawnSync('pandoc', ['--version'], { encoding: 'utf-8' });
+  if (pandoc.status === 0) line('ok', 'pandoc', `${pandoc.stdout.split(/\r?\n/)[0]} (optional: equation fallback)`);
+  else line('warn', 'pandoc', 'not found (optional: only used for LaTeX the native equation engine does not cover)');
+
+  if (hasOcrTool()) line('ok', 'OCR', `${ocrCommand()} (optional: scanned PDF templates)`);
+  else line('warn', 'OCR', `${ocrCommand()} not found (optional: only needed to parse a scanned PDF template)`);
+
+  console.log(failed ? '\nFix the ❌ items above before building.' : '\nReady. ⚠️ items only affect the features named on their line.');
+  if (failed) process.exit(1);
+}
+
+/**
+ * Lower-cased family names of the installed fonts, or `undefined` when the
+ * platform offers no way to list them.
+ *
+ * Windows registers each face under `…\Windows NT\CurrentVersion\Fonts` as
+ * `SimSun & NSimSun (TrueType)`; PowerShell reads both the machine and the
+ * per-user key and prints UTF-8, which `reg.exe`'s OEM code page does not.
+ * Elsewhere fontconfig's `fc-list` names every family, Chinese names included.
+ */
+function installedFontFamilies(): Set<string> | undefined {
+  const names = new Set<string>();
+  const add = (raw: string) => {
+    for (const part of raw.split(/\s*[&,]\s*/)) {
+      const name = part.replace(/\s*\((TrueType|OpenType|Type 1|VGA res)\)\s*$/i, '').trim();
+      if (name) names.add(name.toLowerCase());
+    }
+  };
+
+  if (process.platform === 'win32') {
+    const script = [
+      '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+      "foreach ($key in 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts','HKCU:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts') {",
+      '  if (Test-Path $key) { (Get-Item $key).GetValueNames() }',
+      '}',
+    ].join('\n');
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf-8' });
+    if (result.status !== 0 || !result.stdout) return undefined;
+    for (const entry of result.stdout.split(/\r?\n/)) add(entry);
+    return names;
+  }
+
+  const result = spawnSync('fc-list', [':', 'family'], { encoding: 'utf-8' });
+  if (result.status !== 0 || !result.stdout) return undefined;
+  for (const entry of result.stdout.split(/\r?\n/)) add(entry);
+  return names;
 }
 
 // ── thesis init [--type thesis|journal|official] ───────────
@@ -663,6 +761,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   build:  ['--type', '-t', '-o', '--no-page-restart'],
   init:   ['--type', '--format'],
   templates: [],
+  doctor: [],
 };
 
 /**
@@ -878,6 +977,7 @@ function printHelp() {
     thesis build <content.json|md>    Render document → .docx
     thesis init [--type <t>]          Create sample content file
     thesis templates                  List the built-in templates
+    thesis doctor                     Check Node.js, required fonts, pandoc and OCR
 
   Document types (--type):
     thesis   — 学位论文 (default)

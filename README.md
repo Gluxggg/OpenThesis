@@ -102,7 +102,7 @@ and works from any directory.
 | --------- | ---------- | ---------------------------------------------------------------------- |
 | `ustb`    | `thesis`   | 北京科技大学研究生学位论文 — cover, front matter and body sections       |
 | `journal` | `journal`  | Neutral A4 manuscript, 25 mm margins, single column                     |
-| `gbt9704` | `official` | GB/T 9704-2012 — A4, 156 × 225 mm text block, 22 lines at 28.95 pt      |
+| `gbt9704` | `official` | GB/T 9704-2012 — A4, 156 × 225 mm text block, 22 lines at 28.95 pt, `— 1 —` page numbers right on odd pages and left on even |
 
 The built-ins are starting points. A university, journal or agency with its own
 rules should be parsed from its template with `thesis parse`.
@@ -112,7 +112,7 @@ rules should be parsed from its template with `thesis parse`.
 Output names the fonts the formats require; Word substitutes any that are not
 installed. Chinese Windows ships 宋体, 黑体, 仿宋, 楷体 and Times New Roman. The 公文 title
 and 发文机关标志 use 方正小标宋简体, which is not bundled with Windows or Office:
-install it, or Word falls back to another face.
+install it, or Word falls back to another face. `thesis doctor` lists which of these fonts are installed, along with Node.js and the optional pandoc and OCRmyPDF.
 
 Markdown can also be exported as inspectable JSON:
 
@@ -167,7 +167,7 @@ node .codex/skills/openthesis/scripts/openthesis.mjs build manuscript.md \
 | `@openthesis/template-parser` | —   | Parse DOCX or infer text-PDF layout → JSON style DSL       |
 | `@openthesis/docx-renderer`   | —   | Template-driven DOCX renderer (dolanmiu/docx)              |
 | `@openthesis/equation-engine` | —   | LaTeX math AST + Unicode/Pandoc compatibility fallbacks    |
-| `@openthesis/cli`             | —   | CLI: `thesis parse`, `import`, `init`, and `build`          |
+| `@openthesis/cli`             | —   | CLI (`thesis` or `openthesis`): `parse`, `import`, `init`, `build`, `templates`, `doctor` |
 
 ## Features
 

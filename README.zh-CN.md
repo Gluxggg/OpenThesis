@@ -110,13 +110,13 @@ pnpm cli build 你的论文.md -t 你的学校模板.template.json -o output.doc
 | --------- | ---------- | -------------------------------------------------------- |
 | `ustb`    | `thesis`   | 北京科技大学研究生学位论文，封面、前置部分、正文分节       |
 | `journal` | `journal`  | 通用 A4 投稿稿件，四边 25 mm，单栏                         |
-| `gbt9704` | `official` | GB/T 9704-2012：A4，版心 156 × 225 mm，每面 22 行、行距 28.95 磅 |
+| `gbt9704` | `official` | GB/T 9704-2012：A4，版心 156 × 225 mm，每面 22 行、行距 28.95 磅，页码“— 1 —”单页居右、双页居左 |
 
 内置模板只是起点。学校、期刊或机关有自己的规定时，用 `thesis parse` 解析它的模板。
 
 ### 字体
 
-生成的文档只写字体名，本机没装的字体由 Word 替换。中文 Windows 自带宋体、黑体、仿宋、楷体和 Times New Roman。公文标题和发文机关标志用的方正小标宋简体不随 Windows 或 Office 安装，需要自行安装，否则 Word 会换成别的字体。
+生成的文档只写字体名，本机没装的字体由 Word 替换。中文 Windows 自带宋体、黑体、仿宋、楷体和 Times New Roman。公文标题和发文机关标志用的方正小标宋简体不随 Windows 或 Office 安装，需要自行安装，否则 Word 会换成别的字体。`thesis doctor` 会列出这些字体装了哪些，同时检查 Node.js 以及可选的 pandoc 和 OCRmyPDF。
 
 Markdown 也可以先导出为便于检查的 JSON：
 
@@ -150,7 +150,7 @@ node .codex/skills/openthesis/scripts/openthesis.mjs build manuscript.md \
 | `@openthesis/template-parser` | 解析 DOCX 或推断文本型 PDF 布局，生成 JSON 样式 DSL |
 | `@openthesis/docx-renderer` | 模板驱动的 DOCX 渲染器 |
 | `@openthesis/equation-engine` | LaTeX 数学 AST、原生 OMML 与兼容回退 |
-| `@openthesis/cli` | `parse`、`import`、`init` 和 `build` 命令行工具 |
+| `@openthesis/cli` | 命令行工具（`thesis` 或 `openthesis`）：`parse`、`import`、`init`、`build`、`templates`、`doctor` |
 
 ## 主要能力
 

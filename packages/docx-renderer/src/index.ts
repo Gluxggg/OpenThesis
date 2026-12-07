@@ -3053,6 +3053,36 @@ function runningHeadParagraph(spec: RunningHead): Paragraph {
   });
 }
 
+/** 四号 (14 pt): the size GB/T 9704-2012 sets the 公文 page number in. */
+const OFFICIAL_PAGE_NUMBER_SIZE = 28;
+
+/**
+ * GB/T 9704-2012 page numbers: 4号半角宋体阿拉伯数字 between two 一字线
+ * (`— 1 —`), 单页码居右空一字, 双页码居左空一字.
+ *
+ * The centred bare number every other document gets is wrong for a 公文 on
+ * three counts: the dashes, the face, and the odd/even placement. The odd and
+ * even slots need `w:evenAndOddHeaders`, which the caller turns on.
+ */
+function officialPageNumberFooters(): { default: Footer; even: Footer } {
+  const font = { ascii: '宋体', hAnsi: '宋体', eastAsia: '宋体', cs: '宋体' };
+  const runs = () => [
+    new TextRun({ text: '— ', size: OFFICIAL_PAGE_NUMBER_SIZE, font }),
+    new TextRun({ children: [PageNumber.CURRENT], size: OFFICIAL_PAGE_NUMBER_SIZE, font }),
+    new TextRun({ text: ' —', size: OFFICIAL_PAGE_NUMBER_SIZE, font }),
+  ];
+  // 空一字: one character of the number's own size.
+  const oneCharacter = OFFICIAL_PAGE_NUMBER_SIZE * 10;
+  return {
+    default: new Footer({
+      children: [new Paragraph({ children: runs(), alignment: AlignmentType.RIGHT, indent: { right: oneCharacter } })],
+    }),
+    even: new Footer({
+      children: [new Paragraph({ children: runs(), alignment: AlignmentType.LEFT, indent: { left: oneCharacter } })],
+    }),
+  };
+}
+
 /** The paragraph above, wrapped in the part it belongs to. */
 function runningHeadElement<T extends Header | Footer>(kind: 'header' | 'footer', spec: RunningHead): T {
   const paragraph = runningHeadParagraph(spec);
@@ -3250,7 +3280,9 @@ function buildSingleSection(
       })
       : { default: runningHeadElement<Header>('header', { text: options.generatedHeader }) };
   const footers = !options.showPageNumbers ? undefined
-    : footerSlots
+    : options.official
+      ? officialPageNumberFooters()
+      : footerSlots
       ? partRunningHeads<Footer>(footerSlots, 'footer', 'body', {
         showPageNumbers: true,
         fallbackPageNumber: true,
@@ -3386,6 +3418,8 @@ export async function renderDocument(options: RenderOptions): Promise<Buffer> {
       template,
       { generatedHeader, official: true, showPageNumbers },
     ));
+    // 单页码居右、双页码居左: the even footer is only honoured with this flag.
+    evenReference = evenReference || showPageNumbers;
   } else {
     const type = (doc as { type?: unknown }).type;
     throw new Error(`Unsupported document type: "${String(type)}". Expected 'thesis', 'journal', or 'official'.`);
