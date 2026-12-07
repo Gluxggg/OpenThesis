@@ -64,6 +64,7 @@ thesis init --type journal   # → journal-content.json
 thesis init --type official  # → official-content.json
 thesis init --type official --format md  # → official-content.md (builds as written)
 thesis templates             # list built-in templates (ustb, journal, gbt9704)
+thesis doctor                # Node.js, required fonts, pandoc, OCR
 
 # Build documents
 thesis build <content.json> -t <template.json> -o output.docx

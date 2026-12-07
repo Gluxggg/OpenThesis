@@ -143,3 +143,53 @@ test('templates lists every built-in and marks the defaults', () => {
   for (const entry of BUILTIN_TEMPLATES) assert.match(result.stdout, new RegExp(entry.name));
   assert.equal((result.stdout.match(/\(default\)/g) ?? []).length, 3);
 });
+
+test('an official document numbers its pages the GB/T 9704 way', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'openthesis-builtin-'));
+  assert.equal(run(['init', '--type', 'official', '--format', 'md'], dir).status, 0);
+  const result = run(['build', 'official-content.md', '-o', 'out.docx'], dir);
+  assert.equal(result.status, 0, result.stderr);
+
+  const zip = await JSZip.loadAsync(readFileSync(join(dir, 'out.docx')));
+  const xml = await zip.file('word/document.xml').async('string');
+  const rels = await zip.file('word/_rels/document.xml.rels').async('string');
+  const settings = await zip.file('word/settings.xml').async('string');
+  const footerPart = type => {
+    const id = xml.match(new RegExp(`<w:footerReference [^>]*w:type="${type}"[^>]*r:id="([^"]+)"|<w:footerReference [^>]*r:id="([^"]+)"[^>]*w:type="${type}"`));
+    assert.ok(id, `a ${type} footer reference`);
+    const target = rels.match(new RegExp(`Id="${id[1] ?? id[2]}"[^>]*Target="([^"]+)"`))[1];
+    return zip.file(`word/${target}`).async('string');
+  };
+
+  // 单页码居右空一字, 双页码居左空一字, 4号 宋体 between 一字线.
+  const odd = await footerPart('default');
+  const even = await footerPart('even');
+  assert.match(odd, /<w:jc w:val="right"\/>/);
+  assert.match(even, /<w:jc w:val="left"\/>/);
+  for (const part of [odd, even]) {
+    assert.match(part, /— <\/w:t>/);
+    assert.match(part, /> —<\/w:t>/);
+    assert.match(part, /PAGE/);
+    assert.match(part, /<w:sz w:val="28"\/>/);
+    assert.match(part, /w:eastAsia="宋体"/);
+  }
+  assert.match(settings, /<w:evenAndOddHeaders(?! w:val="false")/);
+});
+
+test('doctor reports Node.js and every font the built-in formats name', () => {
+  const result = run(['doctor'], process.cwd());
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Node\.js/);
+  for (const font of ['宋体', '黑体', '仿宋', '楷体', 'Times New Roman', '方正小标宋简体']) {
+    // Listed either as found or as missing, or the platform could not list fonts at all.
+    assert.ok(result.stdout.includes(font) || /could not list installed fonts/.test(result.stdout), font);
+  }
+  assert.match(result.stdout, /pandoc/);
+  assert.match(result.stdout, /OCR/);
+});
+
+test('the CLI installs as both `thesis` and `openthesis`', () => {
+  const manifest = JSON.parse(readFileSync('packages/cli/package.json', 'utf8'));
+  assert.equal(manifest.bin.thesis, './dist/index.js');
+  assert.equal(manifest.bin.openthesis, './dist/index.js');
+});
