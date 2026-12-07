@@ -26,6 +26,7 @@ import type {
 import { formatReference } from './references.js';
 import { validateJournalRequirements } from './requirements.js';
 import { splitStatisticalSymbols, type TextSegmentKind } from './statistical-symbols.js';
+import { createJournalTemplate, createOfficialTemplate } from './presets.js';
 
 export { splitStatisticalSymbols } from './statistical-symbols.js';
 export type { TextSegment, TextSegmentKind } from './statistical-symbols.js';
@@ -215,40 +216,55 @@ const THESIS_STYLES: Record<string, ParagraphStyle> = {
   },
 };
 
+/**
+ * GB/T 9704-2012 sets 22 lines in the 225 mm text block: one line every
+ * 28.95 pt (579 twips). A multiple such as 1.3 cannot hold that: Word measures
+ * it against the font's own height, or — once the page declares a line grid —
+ * against the grid pitch, which put 17 lines on a page instead of 22.
+ */
+const OFFICIAL_LINE_PITCH = 579;
+
 const OFFICIAL_STYLES: Record<string, ParagraphStyle> = {
   // GB/T 9704-2012《党政机关公文格式》
   heading1: {
     // 一级标题用3号黑体（16pt）
     font: { name: 'Times New Roman', eastAsia: '黑体', size: 32, bold: true },
     paragraph: { alignment: 'left', spaceBefore: 340, spaceAfter: 340 },
-    lineSpacing: 312,
+    lineSpacing: OFFICIAL_LINE_PITCH,
+    lineSpacingRule: 'exact',
   },
   heading2: {
     // 二级标题用3号楷体（16pt）
     font: { name: 'Times New Roman', eastAsia: '楷体', size: 32, bold: true },
     paragraph: { alignment: 'left', spaceBefore: 260, spaceAfter: 260 },
-    lineSpacing: 312,
+    lineSpacing: OFFICIAL_LINE_PITCH,
+    lineSpacingRule: 'exact',
   },
   heading3: {
     font: { name: 'Times New Roman', eastAsia: '黑体', size: 28, bold: true },
     paragraph: { alignment: 'left', spaceBefore: 200, spaceAfter: 200 },
-    lineSpacing: 312,
+    lineSpacing: OFFICIAL_LINE_PITCH,
+    lineSpacingRule: 'exact',
   },
   heading4: {
     font: { name: 'Times New Roman', eastAsia: '楷体', size: 28, bold: true },
     paragraph: { alignment: 'left', spaceBefore: 160, spaceAfter: 160 },
-    lineSpacing: 312,
+    lineSpacing: OFFICIAL_LINE_PITCH,
+    lineSpacingRule: 'exact',
   },
   paragraph: {
     // 正文用3号仿宋体（16pt）
     font: { name: 'Times New Roman', eastAsia: '仿宋', size: 32 },
-    paragraph: { alignment: 'justified', firstLineIndent: convertMillimetersToTwip(7.4) },
-    lineSpacing: 312,
+    // No 段前/段后: any spacing between paragraphs pushes the 22nd line off the page.
+    paragraph: { alignment: 'justified', firstLineIndent: convertMillimetersToTwip(7.4), spaceBefore: 0, spaceAfter: 0 },
+    lineSpacing: OFFICIAL_LINE_PITCH,
+    lineSpacingRule: 'exact',
   },
   paragraph_no_indent: {
     font: { name: 'Times New Roman', eastAsia: '仿宋', size: 32 },
-    paragraph: { alignment: 'left' },
-    lineSpacing: 312,
+    paragraph: { alignment: 'left', spaceBefore: 0, spaceAfter: 0 },
+    lineSpacing: OFFICIAL_LINE_PITCH,
+    lineSpacingRule: 'exact',
   },
   centered_text: {
     font: { name: 'Times New Roman', eastAsia: '黑体', size: 30, bold: true },
@@ -1415,9 +1431,12 @@ function panelImage(item: FigureItem, contentDir: string | undefined, maxWidthPx
         alignment: AlignmentType.CENTER,
         spacing: { before: 40, after: 40 },
       });
-    } catch {
-      // fall through to the placeholder
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`Failed to embed image at ${imgPath}: ${message}`);
     }
+  } else {
+    console.warn(`Image not found: ${imgPath}`);
   }
   return new Paragraph({
     children: [new TextRun({ text: `[未找到图片: ${item.path}]`, size: 18, italics: true })],
@@ -1619,7 +1638,12 @@ children: [
   // one where the file *was* read and simply could not be embedded (an SVG or
   // WebP reaches here because `detectImageType` returns null and the extension
   // wins). Two different problems deserve two different messages.
-  const reason = existsSync(imgPath) ? '无法嵌入图片' : '未找到图片';
+  const found = existsSync(imgPath);
+  const reason = found ? '无法嵌入图片' : '未找到图片';
+  // The placeholder alone is easy to miss in a 100-page document, and the build
+  // still succeeds, so say it where the author is looking. (A file that exists
+  // only gets here after the embed failed, which has already been reported.)
+  if (!found) console.warn(`Image not found: ${imgPath}`);
   const placeholder = new Paragraph({
     children: [
       new TextRun({
@@ -4198,8 +4222,15 @@ function processBlocks(
 
 // ── Quick-start helpers ───────────────────────────────────
 
-/** Path to the parsed USTB template JSON (relative to project root). */
-const USTB_TEMPLATE_JSON = resolve(_dirname, '..', '..', '..', 'assets', 'ustb-thesis-template.json');
+/**
+ * Path to the parsed USTB template JSON, shipped inside this package.
+ *
+ * It used to live in the repository's root `assets/` directory, three levels
+ * up. An installed package has no such directory, so every `npm install`ed
+ * build silently fell back to the minimal styles below: one section and one
+ * running head instead of the cover / front matter / body split.
+ */
+const USTB_TEMPLATE_JSON = resolve(_dirname, '..', 'templates', 'ustb-thesis.json');
 
 /** The parsed built-in template, loaded at most once per process. */
 let USTB_TEMPLATE_CACHE: DocumentTemplate | undefined;
@@ -4219,6 +4250,11 @@ export function createUSTBTemplate(): DocumentTemplate {
       USTB_TEMPLATE_CACHE = raw as DocumentTemplate;
       return USTB_TEMPLATE_CACHE;
     }
+    // A missing file is as wrong as a corrupt one, and used to pass in silence.
+    console.warn(
+      `The built-in USTB template is missing at ${USTB_TEMPLATE_JSON}; ` +
+      'falling back to the minimal built-in styles.',
+    );
   } catch (error: unknown) {
     // A moved or corrupt asset used to fall through silently, producing a
     // document styled by the minimal hand-written template with no hint that
@@ -4267,4 +4303,39 @@ export function createUSTBTemplate(): DocumentTemplate {
   };
 
   return USTB_TEMPLATE_CACHE;
+}
+
+// ── Built-in template registry ────────────────────────────
+
+export { createOfficialTemplate, createJournalTemplate } from './presets.js';
+
+/** A template that ships with the renderer and can be named instead of a file. */
+export interface BuiltinTemplateInfo {
+  /** The name `-t` accepts. */
+  name: string;
+  documentType: DocumentType;
+  description: string;
+}
+
+export const BUILTIN_TEMPLATES: readonly BuiltinTemplateInfo[] = [
+  { name: 'ustb', documentType: 'thesis', description: '北京科技大学研究生学位论文（封面 / 前置部分 / 正文分节）' },
+  { name: 'journal', documentType: 'journal', description: '通用期刊投稿稿件：A4，四边 25 mm，单栏' },
+  { name: 'gbt9704', documentType: 'official', description: 'GB/T 9704-2012 党政机关公文：A4，版心 156×225 mm，每面 22 行' },
+];
+
+/** The built-in template a document of this type gets when no `-t` is given. */
+export function defaultTemplateName(documentType: DocumentType | undefined): string {
+  if (documentType === 'official') return 'gbt9704';
+  if (documentType === 'journal') return 'journal';
+  return 'ustb';
+}
+
+/** A built-in template by name, or `undefined` when no template has that name. */
+export function getBuiltinTemplate(name: string): DocumentTemplate | undefined {
+  switch (name.toLowerCase()) {
+    case 'ustb': return createUSTBTemplate();
+    case 'journal': return createJournalTemplate();
+    case 'gbt9704': return createOfficialTemplate();
+    default: return undefined;
+  }
 }

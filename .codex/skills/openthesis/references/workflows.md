@@ -69,7 +69,7 @@ node .codex/skills/openthesis/scripts/openthesis.mjs build content.json \
   -t university.template.json -o final.docx
 ```
 
-Without `-t`, OpenThesis uses its built-in USTB template.
+Without `-t`, OpenThesis uses the built-in template for the content type: `ustb` (thesis), `journal`, or `gbt9704` (GB/T 9704-2012 公文). `-t <name>` selects a built-in by name; `thesis templates` lists them.
 
 ## Create starter content
 
@@ -96,7 +96,7 @@ python <skill-creator>/scripts/quick_validate.py .codex/skills/openthesis
 
 Common failures:
 
-- `OpenThesis CLI is not built`: run `pnpm install --frozen-lockfile && pnpm build` in the repository root.
+- `OpenThesis CLI is not built`: run `pnpm install --frozen-lockfile` in the repository root (its `prepare` script builds every package; `pnpm build` rebuilds).
 - `Invalid document content — N problems`: `build` validates before rendering. Each line names a path such as `sections[0].content[2].headers`; fix all of them, then rebuild.
 - `Template: …` warnings: the parsed template is missing formatting or defines more sections than can be rendered. Re-parse the source `.docx`, or accept the built-in defaults.
 - Missing figure: make the path relative to the Markdown/JSON source file, or use an absolute path.

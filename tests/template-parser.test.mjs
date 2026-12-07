@@ -474,7 +474,7 @@ test('the shipped USTB template declares formatting and carries no typography wa
   // and a real one must stay quiet. Stating the second half against the shipped
   // asset is what used to require regenerating it to notice.
   const { readFile } = await import('node:fs/promises');
-  const asset = JSON.parse(await readFile(new URL('../assets/ustb-thesis-template.json', import.meta.url), 'utf8'));
+  const asset = JSON.parse(await readFile(new URL('../packages/docx-renderer/templates/ustb-thesis.json', import.meta.url), 'utf8'));
 
   assert.ok(
     !(asset.warnings ?? []).some(w => /carries no typography/.test(w)),
