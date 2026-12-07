@@ -31,7 +31,7 @@ examples/
 ## Key Design Decisions
 
 ### 1. Template-Driven, Not Hardcoded
-All formatting parameters come from the parsed `DocumentTemplate` object. The `createUSTBTemplate()` function provides a fallback.
+All formatting parameters come from the parsed `DocumentTemplate` object. Without a template, `getBuiltinTemplate(defaultTemplateName(type))` supplies one per type: `ustb` (thesis, `createUSTBTemplate()`), `journal` and `gbt9704` (`packages/docx-renderer/src/presets.ts`, page geometry only — typography comes from the per-domain fallback styles).
 
 ### 2. Document-Type-Agnostic Core
 The template-parser and docx-renderer don't care what kind of document they're processing. Only the document-schema types and CLI commands are document-type-specific.
@@ -51,8 +51,9 @@ Plain and formatted running text is scanned by `docx-renderer/src/statistical-sy
 ## Commands
 
 ```bash
-pnpm install
+pnpm install        # the root prepare script builds every package
 pnpm build
+pnpm smoke:pack     # pack, install outside the repo, build with the installed CLI
 
 # Parse templates
 thesis parse <template.docx> --type thesis|journal|official --org <name>
@@ -61,6 +62,8 @@ thesis parse <template.docx> --type thesis|journal|official --org <name>
 thesis init --type thesis    # → thesis-content.json
 thesis init --type journal   # → journal-content.json
 thesis init --type official  # → official-content.json
+thesis init --type official --format md  # → official-content.md (builds as written)
+thesis templates             # list built-in templates (ustb, journal, gbt9704)
 
 # Build documents
 thesis build <content.json> -t <template.json> -o output.docx
@@ -101,7 +104,7 @@ Both entry points now report problems instead of failing silently:
 
 ## The built-in USTB template
 
-`assets/ustb-thesis-template.json` was regenerated from
+`packages/docx-renderer/templates/ustb-thesis.json` (shipped inside the renderer package, so an npm install finds it; `pnpm smoke:pack` checks that) was regenerated from
 `《北京科技大学硕士学位论文模板》.docx` with the fixed parser: all 72 styles now
 declare formatting, and `roleWinners` records which style drives each role. The
 numbers match `《北京科技大学研究生学位论文书写指南》` — 一级标题 黑体 小三 加粗

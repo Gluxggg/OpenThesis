@@ -288,7 +288,7 @@ test('init rejects the flags it does not read instead of writing a sample anyway
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Unknown option: --org/);
   // The error names the command and what it does take, so the fix is obvious.
-  assert.match(result.stderr, /`thesis init` accepts: --type, --force, -y/);
+  assert.match(result.stderr, /`thesis init` accepts: --type, --format, --force, -y/);
   assert.equal(existsSync(join(dir, 'thesis-content.json')), false);
 });
 

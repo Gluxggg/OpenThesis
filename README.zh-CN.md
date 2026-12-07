@@ -79,30 +79,49 @@ PDF 保存的是定位后的字符，而不是 Word 的命名样式。OpenThesis
 
 ## 快速开始
 
+需要 Node.js 22 及以上和 pnpm（`corepack enable` 会提供锁定的 pnpm 版本）。
+
 ```bash
-# 1. 安装并构建
+# 1. 安装（pnpm install 会顺带构建所有包）
 git clone https://github.com/Gluxggg/OpenThesis.git
 cd OpenThesis
-pnpm install && pnpm build
+pnpm install
 
 # 2. 直接构建仓库内的 Markdown 示例
-node packages/cli/dist/index.js build examples/sample-thesis.md -o output.docx
+pnpm cli build examples/sample-thesis.md -o output.docx
 
-# 3. 解析 DOCX 模板或文本型 PDF 参照
-node packages/cli/dist/index.js parse 你的学校模板.docx --type thesis --org "XX大学"
-node packages/cli/dist/index.js parse 期刊格式说明.pdf --type journal --org "期刊名称"
+# 3. 用 Markdown 起步模板写自己的文档，不需要任何模板文件
+pnpm cli init --type official --format md      # 生成 official-content.md
+pnpm cli build official-content.md -o 通知.docx  # 内置 GB/T 9704 版式
 
-# 4. 创建结构化内容示例
-node packages/cli/dist/index.js init --type thesis
-
-# 5. 使用解析后的模板生成文档
-node packages/cli/dist/index.js build thesis-content.json -t template.json -o output.docx
+# 4. 换成自己学校、期刊或机关的格式
+pnpm cli parse 你的学校模板.docx --type thesis --org "XX大学"
+pnpm cli parse 期刊格式说明.pdf --type journal --org "期刊名称"
+pnpm cli build 你的论文.md -t 你的学校模板.template.json -o output.docx
 ```
+
+`pnpm cli …` 在仓库根目录执行，路径要写成相对根目录的路径或绝对路径。`node packages/cli/dist/index.js …` 是同一个命令，在任何目录都能用。
+
+### 内置模板
+
+`build` 不带 `-t` 时按内容类型自动选内置模板，也可以用 `-t <名称>` 指定。`thesis templates` 会列出全部内置模板。
+
+| 名称      | 类型       | 版式                                                     |
+| --------- | ---------- | -------------------------------------------------------- |
+| `ustb`    | `thesis`   | 北京科技大学研究生学位论文，封面、前置部分、正文分节       |
+| `journal` | `journal`  | 通用 A4 投稿稿件，四边 25 mm，单栏                         |
+| `gbt9704` | `official` | GB/T 9704-2012：A4，版心 156 × 225 mm，每面 22 行、行距 28.95 磅 |
+
+内置模板只是起点。学校、期刊或机关有自己的规定时，用 `thesis parse` 解析它的模板。
+
+### 字体
+
+生成的文档只写字体名，本机没装的字体由 Word 替换。中文 Windows 自带宋体、黑体、仿宋、楷体和 Times New Roman。公文标题和发文机关标志用的方正小标宋简体不随 Windows 或 Office 安装，需要自行安装，否则 Word 会换成别的字体。
 
 Markdown 也可以先导出为便于检查的 JSON：
 
 ```bash
-node packages/cli/dist/index.js import manuscript.md --type thesis -o manuscript.json
+pnpm cli import manuscript.md --type thesis -o manuscript.json
 ```
 
 ## Agent Skill

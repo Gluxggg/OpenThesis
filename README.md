@@ -68,30 +68,56 @@ Review the generated template before production use. Drawing objects, footnotes 
 
 ## Quick Start
 
+Requires Node.js 22+ and pnpm (`corepack enable` provides the pinned version).
+
 ```bash
-# 1. Install & build
+# 1. Install — `pnpm install` also builds every package
 git clone https://github.com/Gluxggg/OpenThesis.git
 cd OpenThesis
-pnpm install && pnpm build
+pnpm install
 
 # 2. Build the included Markdown example directly
-node packages/cli/dist/index.js build examples/sample-thesis.md -o output.docx
+pnpm cli build examples/sample-thesis.md -o output.docx
 
-# 3. Parse a DOCX template or a text-based PDF reference
-node packages/cli/dist/index.js parse 你的学校模板.docx --type thesis --org "XX大学"
-node packages/cli/dist/index.js parse 期刊格式说明.pdf --type journal --org "Journal Name"
+# 3. Start your own document from a Markdown starter — no template needed
+pnpm cli init --type official --format md      # → official-content.md
+pnpm cli build official-content.md -o 通知.docx  # GB/T 9704 layout, built in
 
-# 4. Create sample structured content
-node packages/cli/dist/index.js init --type thesis
-
-# 5. Build with the parsed template
-node packages/cli/dist/index.js build thesis-content.json -t template.json -o output.docx
+# 4. Use your own school's, journal's or agency's format
+pnpm cli parse 你的学校模板.docx --type thesis --org "XX大学"
+pnpm cli parse 期刊格式说明.pdf --type journal --org "Journal Name"
+pnpm cli build 你的论文.md -t 你的学校模板.template.json -o output.docx
 ```
+
+`pnpm cli …` runs from the repository root, so give it paths relative to the
+root (or absolute ones). `node packages/cli/dist/index.js …` is the same command
+and works from any directory.
+
+### Built-in templates
+
+`build` without `-t` picks the built-in template for the content's type, and
+`-t <name>` selects one explicitly. `thesis templates` lists them.
+
+| Name      | Type       | Layout                                                                 |
+| --------- | ---------- | ---------------------------------------------------------------------- |
+| `ustb`    | `thesis`   | 北京科技大学研究生学位论文 — cover, front matter and body sections       |
+| `journal` | `journal`  | Neutral A4 manuscript, 25 mm margins, single column                     |
+| `gbt9704` | `official` | GB/T 9704-2012 — A4, 156 × 225 mm text block, 22 lines at 28.95 pt      |
+
+The built-ins are starting points. A university, journal or agency with its own
+rules should be parsed from its template with `thesis parse`.
+
+### Fonts
+
+Output names the fonts the formats require; Word substitutes any that are not
+installed. Chinese Windows ships 宋体, 黑体, 仿宋, 楷体 and Times New Roman. The 公文 title
+and 发文机关标志 use 方正小标宋简体, which is not bundled with Windows or Office:
+install it, or Word falls back to another face.
 
 Markdown can also be exported as inspectable JSON:
 
 ```bash
-node packages/cli/dist/index.js import manuscript.md --type thesis -o manuscript.json
+pnpm cli import manuscript.md --type thesis -o manuscript.json
 ```
 
 ## Agent Skill
@@ -235,6 +261,7 @@ pnpm audit --prod
 
 ```bash
 pnpm check          # strict TypeScript build + automated tests
+pnpm smoke:pack     # install the packed packages outside the repo and build with them
 pnpm audit --prod   # production dependency security audit
 ```
 

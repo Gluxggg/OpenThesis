@@ -15,10 +15,14 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
+        # Most authors run this on Windows; its paths, `.cmd` shims and line
+        # endings are what a Linux-only matrix never exercises.
+        os: [ubuntu-latest, windows-latest]
         node-version: [22, 24]
 
     steps:
@@ -32,4 +36,7 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # Install the packed packages the way a user would, outside the
+      # repository, and build a document with them.
+      - run: pnpm smoke:pack
       - run: pnpm audit --prod --audit-level high

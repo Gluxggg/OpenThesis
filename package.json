@@ -31,12 +31,14 @@
   "author": "OpenThesis Contributors",
   "license": "MIT",
   "scripts": {
+    "prepare": "pnpm -r build",
     "build": "pnpm -r build",
     "dev": "pnpm -r dev",
     "clean": "pnpm -r clean",
     "cli": "node packages/cli/dist/index.js",
     "test": "node --test tests/*.test.mjs",
-    "check": "pnpm build && pnpm test"
+    "check": "pnpm build && pnpm test",
+    "smoke:pack": "node scripts/pack-smoke.mjs"
   },
   "engines": {
     "node": ">=22"

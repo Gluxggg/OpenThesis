@@ -14,5 +14,8 @@ dist/
 /thesis-content.json
 /journal-content.json
 /official-content.json
+/thesis-content.md
+/journal-content.md
+/official-content.md
 _*.mjs
 commitmsg*.txt

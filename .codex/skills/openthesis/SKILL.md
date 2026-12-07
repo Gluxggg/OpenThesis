@@ -23,7 +23,7 @@ Use the repository's typed pipeline instead of constructing Word files ad hoc:
 2. Check that Node.js is at least 22 and that `packages/cli/dist/index.js` exists. If it does not, install with the frozen lockfile and build once.
 3. Run `node .codex/skills/openthesis/scripts/openthesis.mjs <command> ...` from any directory inside the checkout. The subcommand is bare (`build`, `parse`, `import`, `init`); the `thesis build …` spelling in the README is the installed `thesis` bin and is also accepted.
 4. Keep source files unchanged. Always use a distinct output path and resolve image paths relative to the Markdown or JSON content file. `build` refuses a path that resolves to the input or the template.
-5. Use a user-provided parsed template whenever available. If none is supplied, state that the built-in USTB fallback is being used and do not claim institution-specific compliance. Relay any `Template: …` warnings `parse` or `build` prints.
+5. Use a user-provided parsed template whenever available. If none is supplied, `build` picks the built-in template for the content type (`ustb` for a thesis, `journal`, or `gbt9704` for 公文; `thesis templates` lists them). State which one was used, and do not claim institution-specific compliance from `ustb` or `journal`. Relay any `Template: …` warnings `parse` or `build` prints.
 6. After modifying the engine or skill, run `pnpm check` and the Skill Creator validator before handing off. The validator's path differs per platform; do not hardcode it.
 
 ## Guardrails

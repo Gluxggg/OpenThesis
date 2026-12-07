@@ -6,7 +6,9 @@
 //   thesis parse <template.docx|pdf> [--type thesis|journal|official] [--org <name>] [--force]
 //   thesis import <content.md> [--type thesis|journal|official] [-o <content.json>] [--force]
 //   thesis build <content.json|content.md> [-t <template.json>] [-o <output.docx>] [--force]
-//   thesis init [--type thesis|journal|official] [--force]
+//   thesis init [--type thesis|journal|official] [--format json|md] [--force]
+//   thesis templates
+//   `-t` takes a template .json or a built-in name (ustb, journal, gbt9704).
 //   `--force`/`-y` are accepted by every command that writes a file.
 // ============================================================
 
@@ -16,7 +18,7 @@ import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
 import { parsePdfTemplate, parseTemplate } from '@openthesis/template-parser';
 import { parseMarkdown } from '@openthesis/markdown-parser';
-import { renderLegacy, createUSTBTemplate, renderDocument } from '@openthesis/docx-renderer';
+import { renderLegacy, renderDocument, getBuiltinTemplate, defaultTemplateName, BUILTIN_TEMPLATES } from '@openthesis/docx-renderer';
 import { validateDocument, validateLegacyDocument, formatIssues } from '@openthesis/document-schema';
 import type { DocumentTemplate, DocumentType, LegacyDocumentJSON, ThesisDocument, JournalArticle, OfficialDocument } from '@openthesis/document-schema';
 
@@ -43,6 +45,7 @@ async function main() {
     case 'import':  cmdImport(args.slice(1)); break;
     case 'build':   await cmdBuild(args.slice(1)); break;
     case 'init':    cmdInit(args.slice(1)); break;
+    case 'templates': cmdTemplates(args.slice(1)); break;
     case undefined: printHelp(); break;
     default:
       console.error(`Unknown command: ${command}`);
@@ -192,7 +195,18 @@ async function cmdBuild(args: string[]) {
   const templateOption = readOption(args, '-t');
   const outputOption = readOption(args, '-o');
   const typeOption = readOption(args, '--type');
-  const templatePath = templateOption ? resolve(templateOption) : null;
+  // `-t gbt9704` names a built-in template; anything else is a file. A file
+  // that happens to share a built-in's name wins, so an existing `-t ustb`
+  // pointing at a local file keeps working.
+  const builtinName = templateOption && !existsSync(templateOption) && getBuiltinTemplate(templateOption)
+    ? templateOption.toLowerCase()
+    : undefined;
+  if (templateOption && !builtinName && !existsSync(templateOption)) {
+    console.error(`Template not found: ${resolve(templateOption)}`);
+    console.error(`  Pass a template .json from \`thesis parse\`, or a built-in name: ${BUILTIN_TEMPLATES.map(entry => entry.name).join(', ')}`);
+    process.exit(1);
+  }
+  const templatePath = templateOption && !builtinName ? resolve(templateOption) : null;
   const toStdout = outputOption !== undefined && isStdout(outputOption);
   const outputPath = outputOption
     ? (toStdout ? '-' : resolve(outputOption))
@@ -224,7 +238,7 @@ async function cmdBuild(args: string[]) {
   }
 
   console.log(`Content:  ${contentPath}`);
-  console.log(`Template: ${templatePath || '(built-in USTB)'}`);
+  console.log(`Template: ${templatePath || `(built-in${builtinName ? ` ${builtinName}` : ', chosen by document type'})`}`);
   console.log(`Output:   ${outputPath}`);
 
   try {
@@ -249,8 +263,18 @@ async function cmdBuild(args: string[]) {
         }
       }
     } else {
-      console.log('  Using built-in USTB template...');
-      template = createUSTBTemplate();
+      // A named built-in, or the one that matches the document's type: a 公文
+      // used to be laid out on the USTB thesis page whenever `-t` was omitted.
+      const contentType = contentJson && typeof contentJson === 'object' && 'type' in contentJson
+        ? (contentJson.type as DocumentType)
+        : undefined;
+      const name = builtinName ?? defaultTemplateName(contentType);
+      const info = BUILTIN_TEMPLATES.find(entry => entry.name === name)!;
+      console.log(`  Using built-in template "${info.name}": ${info.description}`);
+      if (contentType && info.documentType !== contentType) {
+        console.warn(`  ⚠️  Template "${info.name}" is a ${info.documentType} template; the content is ${contentType}.`);
+      }
+      template = getBuiltinTemplate(name)!;
     }
 
     if (isMarkdown) console.log(`  Markdown imported as: ${contentJson.type}`);
@@ -299,6 +323,19 @@ async function cmdBuild(args: string[]) {
   }
 }
 
+// ── thesis templates ──────────────────────────────────────
+
+function cmdTemplates(args: string[]) {
+  rejectUnknownFlags(command, args);
+  console.log('Built-in templates (use with `thesis build <content> -t <name>`):\n');
+  for (const entry of BUILTIN_TEMPLATES) {
+    const isDefault = defaultTemplateName(entry.documentType) === entry.name;
+    console.log(`  ${entry.name.padEnd(9)} ${entry.documentType.padEnd(9)} ${entry.description}${isDefault ? '  (default)' : ''}`);
+  }
+  console.log('\nWithout -t, build picks the default for the content\'s type.');
+  console.log('For a school, journal or agency of your own: thesis parse <its-template.docx|pdf>');
+}
+
 // ── thesis init [--type thesis|journal|official] ───────────
 
 function cmdInit(args: string[]) {
@@ -306,6 +343,23 @@ function cmdInit(args: string[]) {
   // Shared with every other command so `init --type=journal` works too; the
   // old `args.indexOf('--type')` lookup silently produced a thesis sample.
   const docType = validateDocType(readOption(args, '--type') ?? 'thesis');
+  const format = readOption(args, '--format') ?? 'json';
+  if (format !== 'json' && format !== 'md') {
+    console.error(`Invalid --format: "${format}". Use json or md.`);
+    process.exit(1);
+  }
+  if (format === 'md') {
+    // Markdown is the format most authors write in, so it gets a starter too.
+    const file = `${docType}-content.md`;
+    ensureOverwritable(file, args);
+    writeFileSync(file, MARKDOWN_STARTERS[docType], 'utf-8');
+    console.log(`✅ Created ${file}`);
+    console.log('   Next steps:');
+    console.log(`     1. Write your content in ${file}`);
+    console.log(`     2. thesis build ${file} -o ${docType}.docx`);
+    console.log(`        (built-in "${defaultTemplateName(docType)}" layout; add -t <template.json> for your own)`);
+    return;
+  }
   // Overwriting a sample the author has since edited would cost them their work.
   ensureOverwritable(`${docType}-content.json`, args);
 
@@ -483,9 +537,114 @@ function createOfficialSample() {
 function printInitNext(type: DocumentType) {
   console.log('   Next steps:');
   console.log(`     1. Edit the generated JSON with your content`);
-  console.log(`     2. thesis parse <your-template.docx> --type ${type}`);
-  console.log(`     3. thesis build <content.json> -t <template.json>`);
+  console.log(`     2. thesis build ${type}-content.json -o ${type}.docx   (built-in "${defaultTemplateName(type)}" layout)`);
+  console.log(`     3. For your own format: thesis parse <your-template.docx> --type ${type}`);
+  console.log(`        then thesis build ${type}-content.json -t <your-template.template.json>`);
 }
+
+/** What `init --format md` writes: a manuscript that builds as it stands. */
+const MARKDOWN_STARTERS: Record<DocumentType, string> = {
+  thesis: `---
+type: thesis
+title: 论文题目
+titleEn: Thesis Title in English
+author: 姓名
+supervisor: 导师姓名
+department: 学院名称
+major: 专业名称
+degree: master
+date: 2026年6月
+keywords: [关键词一, 关键词二, 关键词三]
+abstract: 在此撰写中文摘要。
+---
+
+# 论文题目
+
+## 第一章 绪论
+
+### 1.1 研究背景
+
+正文从这里开始。**加粗**、*斜体* 和脚注[^1]都会成为真正的 Word 格式。
+
+### 1.2 研究内容
+
+- 第一项研究内容
+- 第二项研究内容
+
+## 第二章 理论基础
+
+控制方程为：
+
+$$
+E = mc^2
+$$
+
+| 参数 | 取值 | 单位 |
+| --- | --- | --- |
+| 长度 | 1.0 | m |
+
+插图写法（把图片放在本文件旁边的 figures 目录）：
+
+<!-- ![图题](figures/example.png) -->
+
+## 第三章 结论
+
+研究成果总结。
+
+[^1]: 脚注内容。
+`,
+  journal: `---
+type: journal
+title: 论文题目
+authors: [作者一, 作者二]
+affiliations: [XX大学 XX学院]
+keywords: [关键词一, 关键词二, 关键词三]
+abstract: 在此撰写摘要：研究目的、方法、结果与结论。
+---
+
+# 论文题目
+
+## 1 引言
+
+正文从这里开始。
+
+## 2 方法
+
+方法描述。
+
+## 3 结果与讨论
+
+| 参数 | 数值 | 误差 |
+| --- | --- | --- |
+| p1 | 0.123 | ±0.001 |
+
+## 4 结论
+
+结论。
+`,
+  official: `---
+type: official
+title: 关于做好某项工作的通知
+issuingAuthority: XX市人民政府办公室
+documentNumber: X政办发〔2026〕1号
+documentCategory: 通知
+primaryRecipients: [各区人民政府, 市政府各部门]
+date: 2026年6月13日
+---
+
+# 关于做好某项工作的通知
+
+为做好某项工作，现将有关事项通知如下：
+
+## 一、提高思想认识
+
+正文内容。
+
+## 二、强化工作落实
+
+正文内容。
+`,
+};
 
 const VALID_DOC_TYPES: DocumentType[] = ['thesis', 'journal', 'official'];
 
@@ -502,7 +661,8 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   parse:  ['--type', '--org'],
   import: ['--type', '-o'],
   build:  ['--type', '-t', '-o', '--no-page-restart'],
-  init:   ['--type'],
+  init:   ['--type', '--format'],
+  templates: [],
 };
 
 /**
@@ -717,17 +877,26 @@ function printHelp() {
     thesis import <content.md>        Convert Markdown → structured JSON
     thesis build <content.json|md>    Render document → .docx
     thesis init [--type <t>]          Create sample content file
+    thesis templates                  List the built-in templates
 
   Document types (--type):
     thesis   — 学位论文 (default)
     journal  — 期刊论文
     official — 公文 (GB/T 9704)
 
+  Built-in templates (-t <name>; without -t, build picks one by type):
+    ustb     — 学位论文 (北京科技大学)       default for thesis
+    journal  — 通用期刊稿件 (A4, 25 mm)     default for journal
+    gbt9704  — GB/T 9704-2012 党政机关公文   default for official
+
   Examples:
     thesis parse 清华博士模板.docx --type thesis --org "清华大学"
     thesis parse 学位论文格式.pdf --type thesis --org "XX大学"
     thesis parse elsevier-template.docx --type journal
     thesis parse 公文模板.docx --type official --org "XX省人民政府"
+
+    thesis init --type official --format md
+    thesis build official-content.md -o 通知.docx
 
     thesis import manuscript.md --type thesis
     thesis build manuscript.md -t template.json -o output.docx
@@ -742,12 +911,12 @@ function printHelp() {
   Options by command — a flag outside its row is an error:
     parse <template.docx>    --type <t>  --org <name>   (a scanned PDF is OCR'd with ocrmypdf when installed)
     import <content.md>      --type <t>  -o <content.json>    (stdin input requires -o)
-    build <content.json|md>  --type <t>  -t <template.json>   (default: built-in USTB)
+    build <content.json|md>  --type <t>  -t <template.json|name> (default: built-in for the type)
                              --no-page-restart          Continue page numbers across the
                                                         whole document; needed only for viewers
                                                         that drop tables otherwise (LibreOffice)
                              -o <output.docx>                 (default: input + .docx, "-" for stdout)
-    init                     --type <t>
+    init                     --type <t>  --format json|md     (default: json)
 
   parse, import, build and init all refuse to replace an existing output
   unless --force/-y is given, so none of them can destroy work in silence.
