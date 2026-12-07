@@ -68,7 +68,15 @@ Review the generated template before production use. Drawing objects, footnotes 
 
 ## Quick Start
 
-Requires Node.js 22+ and pnpm (`corepack enable` provides the pinned version).
+The fastest way needs only Node.js 22+, no clone:
+
+```bash
+npx @openthesis/cli init --type thesis --format md     # → thesis-content.md
+npx @openthesis/cli build thesis-content.md -o 论文.docx
+npm install -g @openthesis/cli                         # optional: the `thesis` and `openthesis` commands
+```
+
+To work from the repository instead, you also need pnpm (`corepack enable` provides the pinned version).
 
 ```bash
 # 1. Install — `pnpm install` also builds every package
@@ -162,12 +170,12 @@ node .codex/skills/openthesis/scripts/openthesis.mjs build manuscript.md \
 
 | Package                       | npm | Description                                                |
 | ----------------------------- | --- | ---------------------------------------------------------- |
-| `@openthesis/document-schema` | —   | Domain models for thesis, journal, official documents      |
-| `@openthesis/markdown-parser` | —   | Markdown + front matter → typed document JSON              |
-| `@openthesis/template-parser` | —   | Parse DOCX or infer text-PDF layout → JSON style DSL       |
-| `@openthesis/docx-renderer`   | —   | Template-driven DOCX renderer (dolanmiu/docx)              |
-| `@openthesis/equation-engine` | —   | LaTeX math AST + Unicode/Pandoc compatibility fallbacks    |
-| `@openthesis/cli`             | —   | CLI (`thesis` or `openthesis`): `parse`, `import`, `init`, `build`, `templates`, `doctor` |
+| `@openthesis/document-schema` | [npm](https://www.npmjs.com/package/@openthesis/document-schema)   | Domain models for thesis, journal, official documents      |
+| `@openthesis/markdown-parser` | [npm](https://www.npmjs.com/package/@openthesis/markdown-parser)   | Markdown + front matter → typed document JSON              |
+| `@openthesis/template-parser` | [npm](https://www.npmjs.com/package/@openthesis/template-parser)   | Parse DOCX or infer text-PDF layout → JSON style DSL       |
+| `@openthesis/docx-renderer`   | [npm](https://www.npmjs.com/package/@openthesis/docx-renderer)   | Template-driven DOCX renderer (dolanmiu/docx)              |
+| `@openthesis/equation-engine` | [npm](https://www.npmjs.com/package/@openthesis/equation-engine)   | LaTeX math AST + Unicode/Pandoc compatibility fallbacks    |
+| `@openthesis/cli`             | [npm](https://www.npmjs.com/package/@openthesis/cli) | CLI (`thesis` or `openthesis`): `parse`, `import`, `init`, `build`, `templates`, `doctor` |
 
 ## Features
 

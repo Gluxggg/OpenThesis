@@ -19,7 +19,7 @@ Use the repository's typed pipeline instead of constructing Word files ad hoc:
 
 ## Execute
 
-1. Locate the OpenThesis repository root. Prefer the current checkout; otherwise honor `OPENTHESIS_ROOT` when it points to a checkout.
+1. Locate the OpenThesis repository root. Prefer the current checkout; otherwise honor `OPENTHESIS_ROOT` when it points to a checkout. With neither (the skill copied on its own), the wrapper runs the published `@openthesis/cli` through `npx`, which needs only Node.js 22+ and network access the first time.
 2. Check that Node.js is at least 22 and that `packages/cli/dist/index.js` exists. If it does not, install with the frozen lockfile and build once.
 3. Run `node .codex/skills/openthesis/scripts/openthesis.mjs <command> ...` from any directory inside the checkout. The subcommand is bare (`build`, `parse`, `import`, `init`); the `thesis build …` spelling in the README is the installed `thesis` bin and is also accepted.
 4. Keep source files unchanged. Always use a distinct output path and resolve image paths relative to the Markdown or JSON content file. `build` refuses a path that resolves to the input or the template.

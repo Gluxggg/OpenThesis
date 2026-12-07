@@ -19,8 +19,13 @@ const root = explicitRoot
   : findRoot(process.cwd()) ?? findRoot(scriptDirectory);
 
 if (!root) {
-  console.error('Could not find an OpenThesis checkout. Run inside the repository or set OPENTHESIS_ROOT.');
-  process.exit(1);
+  // Copied into ~/.codex/skills on its own, the skill has no checkout to run.
+  // The published CLI is the same program, so run that instead.
+  if (explicitRoot) {
+    console.error(`OPENTHESIS_ROOT does not point at an OpenThesis checkout: ${resolve(explicitRoot)}`);
+    process.exit(1);
+  }
+  process.exit(runPublishedCli(process.argv.slice(2)));
 }
 
 const cli = resolve(root, 'packages/cli/dist/index.js');
@@ -39,6 +44,29 @@ if (result.error) {
   process.exit(1);
 }
 process.exit(result.status ?? 1);
+
+/**
+ * Run `@openthesis/cli` from npm through npx.
+ *
+ * npx ships with npm next to node on Windows and in the official Node
+ * installers, so the npx script beside this node is preferred; otherwise the
+ * `npx` on PATH is used. Neither path goes through a shell, so arguments
+ * reach the CLI exactly as given.
+ */
+function runPublishedCli(cliArgs) {
+  const spec = '@openthesis/cli@^0.2.0';
+  const besideNode = resolve(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
+  const [command, args] = existsSync(besideNode)
+    ? [process.execPath, [besideNode, '--yes', spec, ...cliArgs]]
+    : [process.platform === 'win32' ? 'npx.cmd' : 'npx', ['--yes', spec, ...cliArgs]];
+  const result = spawnSync(command, args, { cwd: process.cwd(), stdio: 'inherit' });
+  if (result.error) {
+    console.error(`No OpenThesis checkout was found, and running ${spec} with npx failed: ${result.error.message}`);
+    console.error('Run inside the repository, set OPENTHESIS_ROOT, or install the CLI: npm install -g @openthesis/cli');
+    return 1;
+  }
+  return result.status ?? 1;
+}
 
 function findRoot(start) {
   let current = resolve(start);

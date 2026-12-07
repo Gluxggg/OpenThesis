@@ -79,7 +79,15 @@ PDF 保存的是定位后的字符，而不是 Word 的命名样式。OpenThesis
 
 ## 快速开始
 
-需要 Node.js 22 及以上和 pnpm（`corepack enable` 会提供锁定的 pnpm 版本）。
+最快的用法只需要 Node.js 22 及以上，不用 clone 仓库：
+
+```bash
+npx @openthesis/cli init --type thesis --format md     # 生成 thesis-content.md
+npx @openthesis/cli build thesis-content.md -o 论文.docx
+npm install -g @openthesis/cli                         # 可选：装上 thesis 和 openthesis 命令
+```
+
+想从仓库运行的话，还需要 pnpm（`corepack enable` 会提供锁定的 pnpm 版本）。
 
 ```bash
 # 1. 安装（pnpm install 会顺带构建所有包）
