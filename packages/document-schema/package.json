@@ -8,7 +8,7 @@
   "license": "MIT",
   "author": "OpenThesis Contributors",
   "publishConfig": { "access": "public" },
-  "files": ["dist", "src"],
+  "files": ["dist", "src", "README.md"],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

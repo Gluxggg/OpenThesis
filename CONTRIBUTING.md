@@ -58,3 +58,15 @@ pnpm cli init         # Create sample content
 ## License
 
 By contributing, you agree that your contributions will be licensed under the MIT License.
+
+## Releasing
+
+Every package carries the same version. To release:
+
+1. Bump `version` in every `packages/*/package.json` (and the root `package.json`) and merge that to `main`.
+2. Push a tag named after it, e.g. `git tag v0.2.1 && git push origin v0.2.1`.
+3. The `Publish` workflow checks that the tag matches every package, runs `pnpm check` and `pnpm smoke:pack`, then runs `scripts/publish.mjs`.
+
+`scripts/publish.mjs` packs each package with `pnpm pack`, which rewrites the `workspace:*` ranges, publishes the tarballs with `npm publish` in dependency order, and skips any version already on npm. `node scripts/publish.mjs --dry-run` shows what would be published.
+
+The workflow authenticates through npm trusted publishing (OIDC): each package's settings page on npmjs.com names `Gluxggg/OpenThesis` and `publish.yml` as its trusted publisher, so the repository stores no npm token. A package that has never been published has no settings page yet, so its first version is published from a maintainer's machine with `node scripts/publish.mjs`.
